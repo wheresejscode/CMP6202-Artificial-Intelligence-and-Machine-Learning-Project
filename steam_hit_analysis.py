@@ -11,6 +11,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from scipy import stats
 
+# Added by claude
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs("figures", exist_ok=True)
 
@@ -247,7 +248,7 @@ print("\n--- Final Model ---")
 final_name = max(model_names, key=lambda n: cv_scores[n]["pr_auc"])
 final = best_models[final_name]
 print("final model (highest CV PR AUC):", final_name)
-#
+#threshold from out of fold training predictions, never from the test set
 oof = cross_val_predict(final, X_train, y_train, cv=cv, method="predict_proba")[:,1]
 prec, rec, thr = precision_recall_curve(y_train, oof)
 f1_values = 2 * prec[:-1] * rec[:-1] / (prec[:-1] + rec[:-1] + 1e-12)
@@ -260,7 +261,7 @@ print("Test scores at that threshold:", {k: round(v,3) for k, v in final_scores.
 cm_test = confusion_matrix(y_test, (final_probs >= threshold).astype(int))
 cm_train = confusion_matrix(y_train, (final.predict_proba(X_train)[:,1] >= threshold).astype(int))
 print("test confusion matrix [[TN, FP], [FN, TP]]:\n", cm_test)
-#
+#bootstrap 95% intervals on the test set (the model still fixed)
 rng = np.random.default_rng(SEED)
 y_arr = y_test.values
 boot = {"f1": [], "pr_auc": [], "roc_auc": []}
@@ -272,7 +273,8 @@ for i in range(1000):
 for k, v in boot.items():
     print("Bootstrap 95% interval for", k, ":", round(np.percentile(v,2.5), 3), "to", round(np.percentile(v, 97.5), 3))
 
-#
+#permutation importance on the test set
+
 imp = permutation_importance(final, X_test, y_test, scoring="average_precision", n_repeats=10, random_state=SEED, n_jobs=2)
 importance = pd.Series (imp.importances_mean, index=features).sort_values(ascending=False)
 print("\nPermutation importance (drop in PR AUC):\n", importance.head(8).round(3))
@@ -292,7 +294,7 @@ ax[1].set_xlabel("log10 revenue (USD millions)")
 ax[1].legend()
 plt.tight_layout()
 plt.savefig("figures/figure1_revenue_distribution.png", dpi=150)
-plt.close()
+plt.close() #Claude helped debug the code as i had problems producing the figures
 
 #Figure 2
 plt.figure(figsize=(7, 4))
